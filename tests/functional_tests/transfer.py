@@ -1223,6 +1223,32 @@ class TransferTest():
         except AssertionError:
             pass
 
+        # Check that a fee-included transfer of the whole balance spends an output ignored as fractional
+        normal_amount = 1000000000000
+        fractional_amount = 1000000 # costs more in fees to spend than it is worth
+        amounts = [normal_amount, normal_amount, fractional_amount] # no single output or pair covers the balance
+        self.wallet[1].close_wallet()
+        self.wallet[1].create_wallet()
+        self.wallet[1].auto_refresh(enable = False)
+        address = self.wallet[1].get_address().address
+        self.wallet[0].refresh()
+        for amount in amounts:
+            self.wallet[0].transfer([{'address': address, 'amount': amount}])
+        daemon.generateblocks(dst1['address'], 11) # ensure unlocked
+        self.wallet[1].refresh()
+        res = self.wallet[1].get_balance()
+        assert res.balance == sum(amounts)
+        assert res.unlocked_balance == res.balance
+        res = self.wallet[1].transfer([{'address': dst1['address'], 'amount': sum(amounts)}], subtract_fee_from_outputs = [0])
+        assert len(res.spent_key_images.key_images) == len(amounts)
+        assert res.amount + res.fee == sum(amounts)
+        daemon.generateblocks(dst1['address'], 1)
+        self.wallet[1].refresh()
+        assert self.wallet[1].get_balance().balance == 0
+        self.wallet[1].close_wallet()
+        self.wallet[1].restore_deterministic_wallet(seed = seeds[1])
+        self.wallet[1].refresh()
+
     def check_background_sync(self):
         daemon = Daemon()
 
