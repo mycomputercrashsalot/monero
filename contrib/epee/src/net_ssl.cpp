@@ -197,7 +197,7 @@ bool create_rsa_ssl_certificate(EVP_PKEY *&pkey, X509 *&cert)
     X509_free(cert);
     return false;
   }
-  X509_set_issuer_name(cert, X509_get_subject_name(cert));
+  X509_set_issuer_name(cert, const_cast<X509_NAME*>(X509_get_subject_name(cert)));
 
   if (X509_sign(cert, pkey, EVP_sha256()) == 0)
   {
@@ -277,7 +277,8 @@ bool create_ec_ssl_certificate(EVP_PKEY *&pkey, X509 *&cert, int type)
     X509_free(cert);
     return false;
   }
-  X509_NAME *name = X509_get_subject_name(cert);
+  // openssl 4 names the subject of a certificate as const, which the cast takes off for the issuer
+  X509_NAME *name = const_cast<X509_NAME*>(X509_get_subject_name(cert));
   X509_set_issuer_name(cert, name);
 
   if (X509_sign(cert, pkey, EVP_sha256()) == 0)
